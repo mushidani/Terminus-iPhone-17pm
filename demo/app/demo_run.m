@@ -98,6 +98,20 @@ static BOOL RunLegacy(KRWInfo info, void (^report)(DemoPhase))
     return YES;
 }
 
+static NSString *gDemoLastFailure;
+
+NSString *DemoLastFailure(void)
+{
+    return gDemoLastFailure;
+}
+
+static void DemoFail(void (^report)(DemoPhase), NSString *reason)
+{
+    gDemoLastFailure = reason.length ? reason : @"unknown error";
+    DemoLog(gDemoLastFailure);
+    report(DemoPhaseFailed);
+}
+
 void RemoteCallRun(void (^phase)(DemoPhase))
 {
     void (^report)(DemoPhase) = [phase copy];
@@ -106,17 +120,15 @@ void RemoteCallRun(void (^phase)(DemoPhase))
         NSString *build = nil;
         RCDemoTarget target = RCDemoCurrentTarget(&machine, &build);
         if (target == RCDemoTargetUnsupported) {
-            DemoLog([NSString stringWithFormat:@"unsupported target %@/%@",
-                machine, build]);
-            report(DemoPhaseFailed);
+            DemoFail(report, [NSString stringWithFormat:
+                @"unsupported target %@/%@", machine, build]);
             return;
         }
 
         if (target == RCDemoTargetLegacy24B156) {
             NSString *error = nil;
             if (!RCBulkSessionAdmit(&error)) {
-                DemoLog(error);
-                report(DemoPhaseFailed);
+                DemoFail(report, error);
                 return;
             }
         }
@@ -130,9 +142,10 @@ void RemoteCallRun(void (^phase)(DemoPhase))
             }
         });
         if (status != KRWStatusOK) {
-            DemoLog([NSString stringWithFormat:@"krw_init failed: %@",
+            DemoFail(report, [NSString stringWithFormat:
+                @"krw_init failed: %@\nFirst run needs Wi-Fi to download "
+                @"the exact-build kernelcache; reboot and retry on Wi-Fi.",
                 krw_last_error()]);
-            report(DemoPhaseFailed);
             return;
         }
 
@@ -144,6 +157,11 @@ void RemoteCallRun(void (^phase)(DemoPhase))
             target == RCDemoTargetX1Phone24A446;
         BOOL passed = x1RemoteCall ? RunDuo(report) :
             RunLegacy(info, report);
-        report(passed ? DemoPhaseDone : DemoPhaseFailed);
+        if (passed) {
+            report(DemoPhaseDone);
+        } else {
+            DemoFail(report, @"RemoteCall failed; see Demo.log in "
+                @"Files > On My iPhone > Demo");
+        }
     });
 }
