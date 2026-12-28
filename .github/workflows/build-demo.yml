@@ -1,0 +1,55 @@
+name: Build Demo
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Build Demo (unsigned)
+        run: |
+          xcodebuild \
+            -project demo/Demo.xcodeproj \
+            -scheme Demo \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            ARCHS=arm64e \
+            build
+
+      - name: Find the .app
+        run: |
+          find ~/Library/Developer/Xcode/DerivedData -name "*.app" -type d | head -20
+
+      - name: Package unsigned IPA
+        run: |
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -name "Demo.app" -type d | head -1)
+          if [ -n "$APP" ]; then
+            mkdir -p Payload
+            cp -R "$APP" Payload/
+            zip -r Demo-unsigned.ipa Payload
+            ls -lh Demo-unsigned.ipa
+          else
+            echo "Demo.app not found"
+            exit 1
+          fi
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Demo-unsigned
+          path: Demo-unsigned.ipa
+          retention-days: 7
