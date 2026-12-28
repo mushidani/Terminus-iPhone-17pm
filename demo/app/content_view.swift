@@ -15,6 +15,7 @@ struct ContentView: View {
     }
 
     @State private var phase: Phase = .idle
+    @State private var failure: String?
 
     private var title: String {
         switch phase {
@@ -47,6 +48,15 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
             .disabled(!isEnabled)
+            if phase == .failed, let failure {
+                Text(failure)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 12)
+                    .textSelection(.enabled)
+            }
             Spacer()
         }
         .navigationTitle("Demo")
@@ -63,6 +73,7 @@ struct ContentView: View {
 
     private func run() {
         guard isEnabled else { return }
+        failure = nil
         phase = .kaslr
         // Long exploit phases: keep the display from sleeping mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -71,6 +82,7 @@ struct ContentView: View {
                 if let mapped = Phase(rawValue: Int(newPhase.rawValue)) {
                     phase = mapped
                     if mapped == .failed {
+                        failure = DemoLastFailure()
                         UIApplication.shared.isIdleTimerDisabled = false
                     } else if mapped == .done {
                         // Drop to the Home Screen so the SpringBoard overlay
