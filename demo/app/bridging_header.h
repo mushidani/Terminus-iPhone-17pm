@@ -17,3 +17,7 @@ typedef NS_ENUM(NSInteger, DemoPhase) {
 /// overlay demo.  Executes on a background queue; the block is called on that
 /// queue and must hop to the main queue itself.
 void RemoteCallRun(void (^phase)(DemoPhase phase));
+
+/// Last failure reason for display under the button (nil if none yet), so a
+/// screenshot shows why a run failed without needing Demo.log or a Mac.
+NSString * _Nullable DemoLastFailure(void);
